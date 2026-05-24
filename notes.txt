@@ -1,0 +1,528 @@
+
+----------------------- 
+
+bank regs: $e000/$e200/$e400/$e600/$e800/$ea00/$ec00/$ee00
+	these are 10-bit word values, $2000-byte bank size
+
+virtual address space is 23-bit, $800000 bytes long, / $2000 = $400 banks
+
+BANKS:
+	$170-$173: c116 video
+		$0000-$07ff: palette reds
+		$0800-$0fff: palette greens
+		$1000-$17ff: palette blues
+		$1800-$1fff: video registers
+		the game does store some variables in palette ram!! (e.g. game settings)
+	$17f:
+		$0xxx: sound ram
+		$1xxx: shared ram
+	$180-$183: main ram
+	$200-$3ff: program rom (each $40 banks is a different rom chip)
+
+
+
+---
+
+MAIN MAP:
+	
+	$00-$01: frame up-counter
+	
+	$13-$14: random number (routine at $b98f)
+
+	$41: time left in pacman's jump
+
+	$43-$52.w: table of $54.w reload values
+	$53: timer that increments every so often during the game
+		this is hard-capped to $07
+	$54.w: $53 increase-timer
+	
+	$56-$57: ghost vulnerable time reload
+	$58-$59: ghost vulnerable time
+
+	$5c: lower 4 bits are the power pellets eaten
+
+	$62: fruit target chance #
+	
+	all speed variables are indexes to a table, the max value is $2f
+	$6e-$71: ghost speeds
+	$72: pacman speed
+	$73: pacman speed-pill speed
+
+	$80: game pause timer (get ready screen, ghost/fruit eating, etc)
+
+	$86: if nonzero, disables ghost reverse direction on difficulty increase
+	$87: ghost direction reverse trigger flag
+
+	$0200-$021f: base object positions	(16-bit x then y for each type)
+		$020x: power pellets
+			top-left, top-right, bottom-left, bottom-right
+		$0210-$0213: ghost home
+		$0214-$0217: ghosts
+		$0218-$021b: center item
+		$021c-$021f: pacman
+
+	$0220.w: index to collision maps
+
+	$0222: dots required for level clear
+	$0223: nonzero if ghosts can jump
+	$0224-$0225: dots required for fruit target (2 chances)
+
+	$74: number of dots eaten
+	
+	$0600: game mode  (table at $a391, index is round number)
+	$0601: copy of ^^^^ ?
+	$0611: current player
+	$0620: amount of objects
+	$0621-$0622: lives
+	$0623-$0624: current round
+
+	$8100+: objects (each one is $20 bytes)
+		$00: object type
+			$00: pacman
+			$01: red ghost
+			$02: angry red ghost
+			$03: pink ghost
+			$04: blue ghost
+			$05: orange ghost
+			$06: purple ghost
+			$07: green ghost
+			$08: gray ghost
+			$09: power pill
+			$0a: speed pill
+			$0b: tiny power pill
+			$0c: spinning pacman
+			$0d: cherries
+			$0e: strawberry
+			$0f: orange
+			$10: apple
+			$11: bananas
+			$12: peach
+			$13: bell
+			$14: key
+			$15: galaxian
+			$16: gray galaxian
+			$17: gray bell
+			$18: gray key
+			$19: green apple
+			$1a: burger
+			$1b: coffee
+			$1c: ice cream
+			$1d: ice cream 2
+			$1e: candy
+			$ff: none
+		$01-$02: x-position
+			each dot is $20 units apart
+		$03: x-pos fractional part
+		$04-$05: y-position
+			each dot is $18 units apart
+		$06: y-pos fractional part
+		$07: jumping height
+		$0b: direction (up, left, down, right)
+		$0c: ghost state (also index to table at $6e for their speed)
+			0=regular
+			1=regular, using pacman's maze collisions
+			2=vulnerable
+			3=running back home
+		$0e: actual object speed
+		$12.w: timer until center item disappears
+		$19.w: ?
+
+
+	these variables are in the last bank of palette ram ($173)
+	$2005-$2008: coinage settings
+	$2009: attract sound (1=enable)
+	$200a: "type" (0=A, 1=B, 2=C)	(cabinet type, should be "C")
+	$200b: flip (1=enable)
+	$200c: starting lives  (-1, max is 5 lives)
+	$200d: extend (0=50000, 1=100000, 2=150000, 3=nothing)
+	$200e: rank (0=A, 1=B, 2=C, 3=D)	(easy, standard, hard, very hard)
+	$200f: length (0=19 round, 1=7 round, 2=endless)
+	$2010: select (1=DISable)
+	$2011: continue (1=DISable)
+	$2012: brightness (0=normal, 1=high)
+	
+	
+	LEVEL TABLES (see routine at $a97f):			(JP: routine is at $a85e)
+		following tables are indexed by round number (so the first byte should be ignored as the first round is 1)
+			$aa74: ghost reverse direction on difficulty increase disable -> $86			(JP: $a95b)
+			$aa1c: indexes to $aa44			(JP: $a8fb)
+			$aa44: difficulty increase timer values -> $43-$52 (word size)			(JP: $a92b)
+			$aa88: dots required for special item -> $6b			(JP: $a973)
+			$aa9c: fruit object id-$0c -> $64			(JP: $a98b)
+			$aab0: special item object ids -> $69-$6a (word size)			(JP: $a9a3)
+				first special item is awarded if no power pills have been used, else use second item
+				all center items stay onscreen for $0384 frames (15 seconds)
+		following tables are indexed by (rank * 20) + round number			(JP: round * $18, not 20)
+			$ab78: object amount table -> $0620			(JP: $aa93)
+			$ac18: pacman speed table -> $72 -> + 4 = $73			(JP: $ab53)
+			$abc8: ghost speed table -> $6e -> -2 = $6f -> +10 = $71			(JP: $aaf3)
+				finally, base value + (round number / 4) - 9 = $70
+			$aad8: ghost vulnerable time table (in frames) -> $56-$57 (word size)			(JP: $a9d3)
+			
+	LEVEL TABLES (see routine at $a673):			(JP: routine is at $a54e)
+		$a797: world id (also index to $a787)			(JP: $a672)
+		$a787: pointers to $13 words of data that get copied to $200 (word size)			(JP: $a662)
+		
+	LEVEL TABLES (see routine at $a6a1):			(JP: routine is at $a57c)
+		$a7b3: pointers to object data (word size), indexed by world id			(JP: $a692)
+		object data:
+			for each object (each $0a bytes long):
+				byte - object type
+				word - POINTER to x-position (in $0200 area)
+				word - x-position offset
+				word - pointer to y-position
+				word - y-position offset
+				byte - initial direction
+
+			center item (just reserving the slot, it writes type $ff), 4 power pills, pacman, then the ghosts
+			this means the ghost data starts $3c/60 bytes into the data
+			the first three worlds all use the same data, ghost data is 90 bytes (9 ghosts max)
+			last world's ghost data is also 90 bytes
+			the data is exactly the same in the us and jp versions
+			the ghost spawn order is the same in both sets, (1,3,4,5,6,7,7,8,8)
+			the x/y-offsets can't be used in the nes version, in the arcade version there is some x-room in the ghost home but not on the nes, the only stage where there is is jungly steps
+		
+		
+	$b133 - this is the main object handler
+		variables:
+			$26.w: chase target x
+			$28.w: chase target y
+			$2a.b: ? probably movement direction?
+			$2b.w: actual speed value copied from table
+			$2d-$32: copied from object $01-$06
+				$2d.w: x-position
+				$2f: x-frac
+				$30.w: y-position
+				$32: y-frac
+			$33.w: pacman's x
+			$35.w: pacman's y
+			$38.b: pacman's direction
+			$39.w: red ghost's x (either angry or normal)
+			$3b.w: red ghost's y
+			$3d.w: pointer to object struct
+		
+		
+	$b753+: table of values that get subtracted from the speed value, indexed by object type (see code at $b473)
+	$b9a3+: table of speeds corresponding to speed index
+		for each speed index, y-speed then x-speed, both words
+		looks like the first value is just (index * $10)
+		and the second value is just the first value * (844 / 752)
+
+
+	$b168+: object handler pointer table (8 words per mode  ($0c of the object))
+		all ghosts have the same handlers for modes 0 and 1
+		$b474: pacman handler
+		$b565: all ghost handlers return here after setting the chase target
+		$b5d0: red ghost handler
+			set $39.w and $3b.w
+			if ($53 & #$f9) then chase pacman, else chase top-right power pellet
+		$b5bb: angry red ghost handler
+			set $39.w and $3b.w
+			chase pacman
+		$b5ed: pink ghost handler
+			if not ($53 & #$f9) then chase top-left power pellet
+			else switch $38 (jump table at $b5fb)
+				all of these chase the position $30 units forward from where pacman is facing
+				case $00 ($b603):	up
+				case $01 ($b613): left
+				case $02 ($b623): down
+				case $03 ($b633): right
+		$b650: blue ghost handler
+			if not ($53 & #$f9) then chase lower-left power pellet
+			else chase:
+				x=($33.w*2 - $39.w) & $1ff
+				y=($35.w*2 - $3b.w) & $3ff
+		$b67a: orange ghost handler
+			if not ($53 & #$f9) then chase lower-right power pellet
+			else chase:
+				x=($33.w + $39.w) / 2
+				y=($35.w + $3b.w) / 2
+		$b5c5: purple ghost handler
+			chase pacman
+		$b6a0: green ghost handler
+			chase pacman
+		$b6bc: gray ghost handler
+			chase red ghost
+		$b6dd/$b6ee: ghost vulnerable handler	(jump/non-jump)
+			chase target is random
+		$b703/$b714: ghost running back home handler	(jump/non-jump)
+			chase the ghost home ($0210-$0213)
+		$b8c0: increment object $09 until reaches #$18, then set $0c to #$00
+		$b8ce: decrement timer at object $12.w and remove object if 0 (used for center items)
+		$b8dd: increment object $09  (used as filler)
+
+	$b358+:	jump height table (read backwards, same index as pacman's jump)
+		green ghost, vulnerable ghosts, and running home ghosts shift this right once
+		gray ghost essentally multiplies by 3/4
+		code that handles pacman's jump starts at $b49f
+
+	$b914: determine if the object can move in the direction
+		$1b.w: x-position
+		$1d.w: y-position
+		table is in bank $03b6. each world has a $800-byte table
+			actually this is split into 2 $400-byte chunks
+				the last half is used instead if the object id is NOT $00, and the lower bit of the mode ($0c) is clear
+			the data is located at $c000 in pn_prg-6.bin
+	$b96d: get the index to table
+		$b99b+: bitmask table	(index is ((xpos & $38) >> 3), stored to $1f)
+			this value gets and-ed by the table value at the end of $b914
+		$20.w: the output index. (ypos & $3f8) + ((xpos >> 3) & 7)
+
+
+	$ac68:
+		$acb0-$acff:	$53-handler
+			when the $54.w timer decrements this increments $53 then performs an action based on the new value
+			$03: inc $6e, $6f (ghost speeds)
+			$07: inc $6e, $6f (ghost speeds)
+			$05: if the red ghost is present, turns it into the angry red ghost and inc $6f
+			if the resulting value is >= 8 (actually & $f8 != 0) then clamp to 7
+			reload $54.w from table at $43
+			if $86 is zero and ($53 & #$f9), set $87 to 1 else 0	(that makes the ghosts reverse direction)
+
+	
+	
+	
+	tables are in pn2_p7.bin
+	
+	
+	
+	also when you win the game in endless mode it takes you back to round $0e (14), the first jungly steps level of the 3-set			(JP: round $12)
+
+
+
+
+---------------------------------------- NES
+
+
+unlike the arcade version, coordinates on the nes version are "screen pixel" coordinates instead of "world" coordinates
+
+basically, for each 3 pixels you move vertically, you move 1 extra pixel horizontally
+
+level data is from $4000-$7fff in prg-rom, each one is $1000 bytes long, consisting of 4 entire screens of nametable data, top-left, top-right, bottom-left, bottom-right
+
+routine at $805d sets the level tile buffer outside the boundaries of the level
+
+
+
+
+
+
+
+RAM:
+	$03 - world
+	
+	$04 - ppuctrl
+	$05 - ppumask
+	$06 - ppuscroll x
+	$07 - ppuscroll y
+
+	$1d-$3c - left nametable level buffer
+	$3d-$5c - right nametable level buffer
+	
+	$70 - current player
+	$71 - 1 or 2 players
+	
+	$72 - frame up-counter
+	
+	$82 - seconds up-counter
+	$83 - seconds frame counter
+
+	$8d - "get ready" timer
+
+	$9e - center item timer
+	$9f - center item
+		$00: cherries
+		$01: strawberry
+		$02: orange
+		$03: apple
+		$04: banana
+		$05: pink apple?
+		$06: bell
+		$07: key
+		$08: speed pill
+		$09: mini-power pill
+		$0a: candy
+		$0b: coffee
+		$0c: green apple
+		$0d: ice cream
+		$0e: burger
+		$0f: galaxian
+		$10: ice cream 2
+		$11: blue bell
+		$12: blue key
+
+	$ad - amount of dots
+	
+	$af - amount of ghosts * $10
+
+	$b1.w - ghost home x-position
+	$b3.w - ghost home y-position
+
+	$b5 - $ff=ghosts flip direction on state flip, $00=don't
+	$b6 - $ff=ghosts can jump, $00=can't
+	
+	$b7 - $ff=red ghost is always chasing pacman
+	$b8 - ghost speed increase trigger flag
+	$b9 - ghost state flip trigger flag
+	$ba - ghost vulnerable trigger flag
+	
+	$bb - difficulty increase counter
+	$bc - difficulty index	(max 4)
+	$bd-$c1 - difficulty times
+	
+	$d1 - ghost vulnerable timer 1
+	$d2 - ghost vulnerable timer 2
+	
+	$c5 - pacman x-movement pixel count
+	$c6 - pacman y-movement pixel count
+
+	$d0 - seconds until ghosts are free from home
+	
+	$d4 - pacman "base" speed ($40 added to it)
+	
+	$d5-$d6 - pacman x-position
+	$d7-$d8 - pacman y-position
+		both in pixels, dots are 3 tiles/$18 units apart
+	$d9 - pacman x % $18
+	$da - pacman y % $18
+	
+	$db - pacman speed	($40 is one pixel per frame)
+	$dc - pacman speed subpixel
+	
+	$dd - pacman dead phase (0=not)
+	
+	$de - lives
+	$df - continues
+	$e0 - $ff if extra life awarded
+	$e1 - round
+	$e2 - starting round (selected on select screen, used for the courage bonus)
+	$e3 - another copy of the current round (used on the player switch to determine if the cutscene should play)
+
+	$e4 - dots eaten
+	$e5 - power pills eaten
+	$e6 - index to dots-eaten-table at $85c0 (initalized to round number * 8, each entry is 2 bytes)
+	
+	$e8 - pacman anim frame
+	$e9 - pacman direction
+	
+	$ec - pacman jump y-pos
+	
+	$ef-$f3 - score (1 byte per digit)
+	
+	
+	$03xx - ppu upload buffer
+		for each entry:
+			byte - copy length
+			word - dest address
+			xx bytes - data
+
+	$054b-$058a - attribute table 1
+	$058b-$05ca - attribute table 2
+	
+	
+	$0740+ - ghosts (each one is $10 bytes)
+		$00-$01 - x-position
+		$02-$03 - y-position
+		$04-$05 - positions mod $18
+		$06 - ghost type
+			$00: yellow
+			$01: pink
+			$02: blue
+			$03: purple
+			$04: green
+			$05: black
+			$06: angry red
+		$07 - state
+			$00/$01: ??? alternates between these two at every difficulty increase?
+				(chase/flee)
+			$02: vulnerable
+			$03: flashing
+			$04: score
+			$05: running home
+			$06: turning back to normal
+			$07: set the ghost back to $01, unless $d0 is nonzero
+				(locked inside the ghost home)
+
+		$08 - anim frame
+		$09 - direction	(up, down, left, right)
+		$0a - speed
+		$0b - speed accum
+		$0d - jump y-pos
+		$0f - allowed movement directions
+
+
+
+
+	usage of $e1 (round number):
+		$8658 - set fruit
+		$8677 - set special item
+		$8a3a - set level palette
+		$8b5a - set pacman's speed and world number
+		$8ba2/$8bc6 - init ghosts
+		$8f9d - level cutscene
+		$9a94 - converting the number to decimal
+		$d7aa - re-set level palette after lost life
+		$e126/$e139 - set power pill timer
+		$e31b - get message to show at end of level
+		$e32c - checking for ending
+		$e389/$e3a9 - set palette for level complete flash
+		$e58d - set $e6 after continue
+		$e61b - set $e6 at level start
+
+
+
+	$d025: get ghost chase target, also do some other ghost processing
+		x in $92.w, y in $94.w
+
+		first jumptable is based on the state ($07):
+			$00/$d045: chasing
+				first we have a special exception, if the ghost is $06 (red) and $b7 is neg then always chase pacman
+				jumptable based on ghost ($06):
+					$00/$d06e: yellow
+						chase pacman
+					$01/$d07f: pink
+						chase $30 units ahead of where pacman is facing
+					$02/$d0b0: blue
+						chase:
+							x = ....complicated
+							y = pacman_y
+					$03/$d06e: purple
+					$04/$d06e: green
+					$05/$d06e: black
+					$06/$d0f2: red
+						chase:
+							x = (pacman_x + orange_ghost_x)/2
+							y = (pacman_y + orange_ghost_y)/2
+			$01/$d12c: fleeing
+				same exception as $00
+				jumptable based on ghost ($06):
+					$00/$d155: yellow
+						chase the favorite corner
+					$01/$d155: pink
+					$02/$d155: blue
+					$03/$d06e: purple
+						chase pacman
+					$04/$d06e: green
+					$05/$d155: black
+					$06/$d155: red
+			$02/$d1d6: vulnerable
+				chase target is the same as $01
+			$03/$d1e2: flashing
+				when timer runs out then set state $01
+				chase target is the same as $01
+			$04/$d192: score
+				set state to $05 when $8d is 0
+			$05/$d19c: running home
+				if the ghost position directly matches the home position then set state $06 and direction $01
+				chase ghost home
+			$06/$d17a: turning back to normal
+				chase ghost home
+			$07/$d1ee: set back to $01
+				chase the ghost home
+
+
+
+
+
+
+

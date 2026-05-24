@@ -1,0 +1,21 @@
+# output extensions
+*.nes
+*.exe
+*.dep
+*.obj
+
+# output/unshareable dirs
+arcade-roms/*
+bin/*
+dep/*
+obj/*
+out/*
+
+# dummy files to keep the directory structure
+!arcade-roms/.dummy
+!bin/.dummy
+!dep/.dummy
+!obj/.dummy
+!out/.dummy
+
+Pacmania.pdf
